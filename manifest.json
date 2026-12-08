@@ -1,0 +1,22 @@
+{
+  "base": {
+    "source": "ZipDepth/checkpoints/zipdepth_base.pth",
+    "source_sha256": "a55910bb0b99c8c5e641cb9206e810b269690ad94e8a2ef08c827c4679391a65",
+    "package_sha256": "d62c9143857002489c80b091399346fdbbb059f758a87e05cc16c3e5f48ba8f6"
+  },
+  "r0": {
+    "source": "student/zip/midscale/relation/R0/10000.pt",
+    "source_sha256": "e172ae43e4da95c700567e03aa10293e88c6a7bb51d13539ed711964bafb048b",
+    "package_sha256": "dd7bf59aceeb6233a2be2041d49785b5e2da8f5737384980b1c7ba2860a65e55"
+  },
+  "fd": {
+    "source": "student/zip/midscale/decoder_kd/FD/10000.pt",
+    "source_sha256": "a5f4d2989183e26222da2e1f47755ca44d82e89d8832b8726456132485e4e659",
+    "package_sha256": "7d68fee3a7500d22907f92280a076c5d8a8f79130e8a0d3cb6c64ebd08be005c"
+  },
+  "r2": {
+    "source": "student/zip/midscale/relation/R2/10000.pt",
+    "source_sha256": "2694bd4a8dde45bf3f030ccdcea2a1ebe1c3db133e8c2aa11f18aa2350095eaa",
+    "package_sha256": "83585314c2ba2e134ad59e8e2cdf48e8fdf42a66ac0800147c5c63e61fc3b842"
+  }
+}
