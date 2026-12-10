@@ -52,10 +52,10 @@ def convert(source, output, device, compare=False, model_name='superdepth'):
         end = torch.cuda.Event(enable_timing=True)
     with tempfile.TemporaryDirectory(dir=str(output.parent)) as tmp:
         movie = Path(tmp)/'depth.mp4'
-        fmt, size = ('rgb24', '768x288') if compare else ('gray', '384x288')
+        size = '768x288' if compare else '384x288'
         codec = (['-c:v', 'libx264', '-preset', 'ultrafast', '-movflags', '+faststart']
                  if compare else ['-c:v', 'mpeg4', '-q:v', '3'])
-        encode = ffmpeg + ['-f', 'rawvideo', '-pix_fmt', fmt, '-s', size,
+        encode = ffmpeg + ['-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', size,
                            '-r', fps, '-i', 'pipe:0'] + codec + ['-pix_fmt', 'yuv420p', str(movie)]
         with subprocess.Popen(decode, stdout=subprocess.PIPE) as reader:
             try:
@@ -86,8 +86,9 @@ def convert(source, output, device, compare=False, model_name='superdepth'):
                                 raise ValueError('invalid depth at frame {}'.format(count))
                             gray = cv2.normalize(depth, None, 0, 255, cv2.NORM_MINMAX,
                                                  dtype=cv2.CV_8U)
-                            pixels = (np.concatenate((rgb, cv2.cvtColor(gray, cv2.COLOR_GRAY2RGB)), axis=1)
-                                      if compare else gray)
+                            color = cv2.cvtColor(cv2.applyColorMap(gray, cv2.COLORMAP_VIRIDIS),
+                                                 cv2.COLOR_BGR2RGB)
+                            pixels = np.concatenate((rgb, color), axis=1) if compare else color
                             writer.stdin.write(pixels.tobytes())
                             count += 1
                     finally:

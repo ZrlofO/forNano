@@ -44,8 +44,8 @@ python3 video.py /path/to/local.mp4 --model base -o base-depth.mp4
 첫 인자는 FFmpeg가 열 수 있는 **영상 직접 링크** 또는 파일 경로다. YouTube 같은
 웹페이지 주소는 직접 링크가 아니므로, 다운로드 권한이 있는 영상을 먼저 파일로
 받아 두 번째 방식으로 실행한다. 기본 장치는 CUDA이며 점검용 `--device cpu`도 지원한다.
-한 프레임씩 처리하고 384×288 무음 MP4를 저장한다. 밝을수록 가까운 상대 역깊이이며,
-각 프레임을 따로 정규화하므로 프레임 간 밝기는 절대 거리를 뜻하지 않는다.
+한 프레임씩 처리하고 384×288 무음 MP4를 저장한다. Streamlit과 CLI 모두 상대 역깊이를
+Viridis로 표시한다(먼 곳은 보라색, 가까운 곳은 노란색). 각 프레임을 따로 정규화하므로 색은 절대 거리를 뜻하지 않는다.
 가변 FPS 입력은 평균 FPS의 고정 FPS로 저장한다. 기존 출력 파일은 덮어쓰지 않는다.
 
 폴더 전체를 Nano로 복사한 뒤 이 폴더에서 실행한다. 원본 학습 저장소, 인터넷, teacher, TensorRT 엔진은 필요하지 않다. 대상은 JetPack 4.x의 CUDA-enabled NVIDIA PyTorch(1.10 권장), Python 3.6+, NumPy, OpenCV 4 환경이다. JetPack과 Python ABI에 맞는 NVIDIA wheel을 사용한다. 일반 PyPI의 CPU 전용 torch로는 GPU 측정이 불가능하다.

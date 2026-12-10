@@ -49,7 +49,7 @@ def main():
             c.metric('P95 latency', '{:.2f} ms'.format(stats['p95_ms']))
             st.caption('{} · {}프레임 · 배치 1 · GPU forward만 측정 (warm-up 5회 제외)'.format(
                 labels[model_name], stats['frames']))
-            st.write('왼쪽: 원본 RGB · 오른쪽: 상대 역깊이 (밝을수록 가까움). 재생 바로 함께 탐색하세요.')
+            st.write('왼쪽: 원본 RGB · 오른쪽: 상대 역깊이 (보라색은 멀고 노란색은 가까움). 재생 바로 함께 탐색하세요.')
             st.video(str(output))
 
 
