@@ -21,7 +21,9 @@ def main():
         return
     labels = {'superdepth': 'SuperDepth (96/160)', 'base': 'ZipDepth Base (원본)',
               'superdepth_npu': 'SuperDepth (96/160, NPU형)',
-              'base_npu': 'ZipDepth Base (공식 NPU형)'}
+              'base_npu': 'ZipDepth Base (공식 NPU형)',
+              'superdepth_120_216': 'SuperDepth (120/216, GPU형)',
+              'superdepth_120_216_npu': 'SuperDepth (120/216, NPU형)'}
     model_name = st.selectbox('모델', VIDEO_MODELS, format_func=labels.__getitem__)
     if model_name.endswith('_npu'):
         st.caption('NPU 호환 업샘플러입니다. Jetson Nano에서는 CUDA GPU로 실행합니다.')

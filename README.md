@@ -1,6 +1,6 @@
 # Jetson Nano: ZipDepth / D-Q
 
-## SuperDepth 영상 변환 (96/160)
+## SuperDepth 영상 변환 (96/160, 120/216)
 
 ### Streamlit: Nano에서 업로드, 측정, 동기 재생
 
@@ -15,9 +15,9 @@ python3 -m streamlit run app.py --server.address 0.0.0.0 --server.port 8501 --se
 ```
 
 같은 신뢰할 수 있는 LAN의 브라우저에서 `http://<Nano-IP>:8501`을 연다. 별도 인증이
-없으므로 인터넷에 공개하지 않는다. **SuperDepth (96/160)**(기본값), **ZipDepth Base (원본)**,
+없으므로 인터넷에 공개하지 않는다. **SuperDepth (96/160)**(기본값), **SuperDepth (120/216)**, **ZipDepth Base (원본)**,
 또는 각 모델의 **NPU형**을 선택한 뒤 MP4/MOV/MKV를 업로드하고 **Depth 예측**을 누른다.
-네 가중치 모두 번들에 포함된다.
+여섯 가중치 모두 저장소에 포함된다.
 파일 디코딩, 모델 실행, 결과 인코딩은 Nano에서만 수행한다. 브라우저는 업로드와
 완성된 영상 재생만 담당한다. 원본과 depth를 프레임마다 좌우로 붙인 H.264 영상이라
 하나의 재생 바로 같은 프레임을 탐색한다. 양쪽 모두 모델 입력 크기인 384×288로
@@ -41,6 +41,8 @@ python3 video.py 'https://example.org/input.mp4' -o depth.mp4
 python3 video.py /path/to/local.mp4 -o local-depth.mp4
 python3 video.py /path/to/local.mp4 --model base -o base-depth.mp4
 python3 video.py /path/to/local.mp4 --model superdepth_npu -o npu-depth.mp4
+python3 video.py /path/to/local.mp4 --model superdepth_120_216 -o depth120.mp4
+python3 video.py /path/to/local.mp4 --model superdepth_120_216_npu -o depth120-npu.mp4
 ```
 
 `base_npu`는 공식 ZipDepth NPU 체크포인트를 encoder fusion한 버전이다. `superdepth_npu`는
@@ -49,8 +51,11 @@ SuperDepth 출력을 따라가도록 최종 depth head와 업샘플러만 학습
 512장에서 원본 → NPU형의 AbsRel은 0.10177 → 0.10223, qIoU는 0.65460 → 0.65336,
 teacher 경계 순서 일치율은 94.31% → 92.94%였다.
 
+120/216 NPU형은 120/216 GPU형을 teacher로 같은 방식으로 별도 학습했다. 같은 검증 512장에서
+120/216 GPU형 → NPU형의 AbsRel은 0.09110 → 0.09165, qIoU는 0.68809 → 0.68625였다.
+
 NPU형은 `unfold` 대신 nearest/bilinear 보간을 학습된 gate로 혼합하는 **모델 구조**이지
-NPU 실행 엔진이 아니다. Jetson Nano에는 내장 NPU/DLA가 없으며 앱은 네 모델 모두 CUDA로 측정한다.
+NPU 실행 엔진이 아니다. Jetson Nano에는 내장 NPU/DLA가 없으며 앱은 모든 모델을 CUDA로 측정한다.
 실제 NPU에서는 해당 칩의 런타임으로 변환하고, CPU fallback 여부와 동일 정밀도·입력에서의
 latency를 확인해야 한다. 속도 향상은 보장하지 않는다.
 

@@ -1,4 +1,14 @@
 {
+  "superdepth_120_216": {
+    "source": "SuperDepth/run_fisher_l120_216_rosam/stage2_final.pt",
+    "source_sha256": "4b697a3b5925ec3b732e94139a6fe1375474380b231c2fd861a3fbc1c0b5d0a8",
+    "package_sha256": "1847af70b125f8d268bf5ce7d4a82507fcf0c68fe79b33089d6d3b8daf2cb30f"
+  },
+  "superdepth_120_216_npu": {
+    "parents": ["superdepth_120_216", "base_npu"],
+    "distillation": "Same head-only distillation recipe and training frames as superdepth_npu, with frozen superdepth_120_216 as teacher.",
+    "package_sha256": "fb21da850dd1c3f1478e7e660df87799e85d314a39d9e0aa98162749e6ce3f61"
+  },
   "base_npu": {
     "source": "ZipDepth/checkpoints/zipdepth_base_npu.pth",
     "source_sha256": "627c04fda584133ead4310074884a4a037061b4c01ba86e73e492ea30fab570d",
