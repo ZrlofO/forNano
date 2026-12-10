@@ -1,4 +1,9 @@
 {
+  "superdepth": {
+    "source": "SuperDepth/run_fisher_l96_160_rosam/stage2_final.pt",
+    "source_sha256": "569ea8c6e02bfea8e754e16dee331ba25bca2864d59b9db160633c6a8ec41b6e",
+    "package_sha256": "ef422bb7d86c01a5488d2498cf9a93d598d88565fc1f50736b085119794f4cc9"
+  },
   "base": {
     "source": "ZipDepth/checkpoints/zipdepth_base.pth",
     "source_sha256": "a55910bb0b99c8c5e641cb9206e810b269690ad94e8a2ef08c827c4679391a65",

@@ -1,3 +1,11 @@
+"""
+tar -xzf superdepth-nano-streamlit.tar.gz
+cd superdepth-nano
+sudo apt install ffmpeg
+python3 -m pip install --user -r requirements-nano-ui.txt
+python3 -m streamlit run app.py --server.address 0.0.0.0 --server.port 8501 \
+"""
+
 import argparse
 import json
 import time
@@ -9,14 +17,22 @@ import torch
 from zipdepth_arch import MODEL_CONFIGS, ZipDepth
 
 HERE = Path(__file__).resolve().parent
-NAMES = ('base', 'r0', 'fd', 'r2')
+NAMES = ('base', 'r0', 'fd', 'r2', 'superdepth')
 
 
 def build(name):
     MODEL_CONFIGS['dq'] = dict(MODEL_CONFIGS['base'], dims=[48, 96, 160, 256])
-    model = ZipDepth('base' if name == 'base' else 'dq').eval()
+    MODEL_CONFIGS['superdepth'] = dict(MODEL_CONFIGS['base'], dims=[48, 96, 96, 160])
+    model = ZipDepth(name if name in ('base', 'superdepth') else 'dq').eval()
     model.encoder.fuse()
     return model
+
+
+def load_model(name, device):
+    model = build(name)
+    with np.load(str(HERE/'models'/(name+'.npz')), allow_pickle=False) as data:
+        model.load_state_dict({k:torch.from_numpy(data[k]) for k in data.files}, strict=True)
+    return model.to(device).eval()
 
 
 @torch.no_grad()
@@ -32,10 +48,7 @@ def main():
         parser.error('--runs must be positive')
     if args.device == 'cuda' and not torch.cuda.is_available():
         parser.error('CUDA unavailable: install the NVIDIA PyTorch wheel matching JetPack')
-    model = build(args.model)
-    with np.load(str(HERE/'models'/(args.model+'.npz')), allow_pickle=False) as data:
-        model.load_state_dict({k:torch.from_numpy(data[k]) for k in data.files}, strict=True)
-    model.to(args.device)
+    model = load_model(args.model, args.device)
     img = cv2.imread(args.image)
     if img is None:
         parser.error('cannot read image: '+args.image)

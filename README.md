@@ -1,5 +1,51 @@
 # Jetson Nano: ZipDepth / D-Q
 
+## SuperDepth 영상 변환 (96/160)
+
+### Streamlit: Nano에서 업로드, 측정, 동기 재생
+
+JetPack 4.x / Python 3.6의 **Nano에서** 아래를 실행한다. 기존 NVIDIA PyTorch,
+NumPy, OpenCV를 그대로 사용한다. FFmpeg는 `libx264` 인코더가 필요하다.
+
+```sh
+sudo apt install ffmpeg
+python3 -m pip install --user 'pip==21.3.1'  # Python 3.6용 manylinux2014 wheel 지원
+python3 -m pip install --user -r requirements-nano-ui.txt
+python3 -m streamlit run app.py --server.address 0.0.0.0 --server.port 8501 --server.headless true --server.maxUploadSize 50 --browser.gatherUsageStats false
+```
+
+같은 신뢰할 수 있는 LAN의 브라우저에서 `http://<Nano-IP>:8501`을 연다. 별도 인증이
+없으므로 인터넷에 공개하지 않는다. MP4/MOV/MKV를 업로드하고 **Depth 예측**을 누른다.
+파일 디코딩, 모델 실행, 결과 인코딩은 Nano에서만 수행한다. 브라우저는 업로드와
+완성된 영상 재생만 담당한다. 원본과 depth를 프레임마다 좌우로 붙인 H.264 영상이라
+하나의 재생 바로 같은 프레임을 탐색한다. 양쪽 모두 모델 입력 크기인 384×288로
+표시되며 무음이다. VFR 입력은 평균 FPS로 재생한다. 임시 입력·출력은 처리 후 삭제한다.
+
+측정은 FP32, 배치 1이다. 첫 프레임으로 5회 warm-up 후 모든 입력 프레임을 한 번씩
+측정한다. CUDA 이벤트를 **GPU 입력 → 모델 forward → GPU depth 텐서** 양끝에 기록한다.
+FPS는 `1000 × 프레임 수 / forward 시간 합(ms)`이며 평균 및 P95 latency를 함께 표시한다.
+업로드, 디코딩, 리사이즈, 텐서 변환, CPU↔GPU 복사, 시각화, 인코딩, 브라우저 재생은
+측정에서 제외한다. 다른 업로드와 동시에 추론하지 않으며, 보드·CUDA 확인 실패 시
+CPU나 외부 서버로 대체하지 않는다.
+
+### 터미널에서 depth 영상만 저장
+
+`superdepth`는 96/160 인코더, 전체 폭 디코더, RoSAM stage 2 최종 가중치다.
+아래 JetPack/PyTorch 환경에 `ffmpeg`와 `ffprobe`도 필요하다
+(Ubuntu: `sudo apt install ffmpeg`). 추가 모델 다운로드는 필요 없다.
+
+```sh
+python3 video.py 'https://example.org/input.mp4' -o depth.mp4
+python3 video.py /path/to/local.mp4 -o local-depth.mp4
+```
+
+첫 인자는 FFmpeg가 열 수 있는 **영상 직접 링크** 또는 파일 경로다. YouTube 같은
+웹페이지 주소는 직접 링크가 아니므로, 다운로드 권한이 있는 영상을 먼저 파일로
+받아 두 번째 방식으로 실행한다. 기본 장치는 CUDA이며 점검용 `--device cpu`도 지원한다.
+한 프레임씩 처리하고 384×288 무음 MP4를 저장한다. 밝을수록 가까운 상대 역깊이이며,
+각 프레임을 따로 정규화하므로 프레임 간 밝기는 절대 거리를 뜻하지 않는다.
+가변 FPS 입력은 평균 FPS의 고정 FPS로 저장한다. 기존 출력 파일은 덮어쓰지 않는다.
+
 폴더 전체를 Nano로 복사한 뒤 이 폴더에서 실행한다. 원본 학습 저장소, 인터넷, teacher, TensorRT 엔진은 필요하지 않다. 대상은 JetPack 4.x의 CUDA-enabled NVIDIA PyTorch(1.10 권장), Python 3.6+, NumPy, OpenCV 4 환경이다. JetPack과 Python ABI에 맞는 NVIDIA wheel을 사용한다. 일반 PyPI의 CPU 전용 torch로는 GPU 측정이 불가능하다.
 
 ```sh
