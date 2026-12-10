@@ -19,8 +19,12 @@ def main():
             or not torch.cuda.is_available()):
         st.error('Jetson Nano 보드와 CUDA 지원 PyTorch가 필요합니다. 다른 장치에서는 추론하지 않습니다.')
         return
-    labels = {'superdepth': 'SuperDepth (96/160)', 'base': 'ZipDepth Base (원본)'}
+    labels = {'superdepth': 'SuperDepth (96/160)', 'base': 'ZipDepth Base (원본)',
+              'superdepth_npu': 'SuperDepth (96/160, NPU형)',
+              'base_npu': 'ZipDepth Base (공식 NPU형)'}
     model_name = st.selectbox('모델', VIDEO_MODELS, format_func=labels.__getitem__)
+    if model_name.endswith('_npu'):
+        st.caption('NPU 호환 업샘플러입니다. Jetson Nano에서는 CUDA GPU로 실행합니다.')
     upload = st.file_uploader('영상 업로드 (MP4, MOV, MKV)', type=['mp4', 'mov', 'mkv'])
     if upload is None or not st.button('Depth 예측'):
         return

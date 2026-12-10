@@ -1,4 +1,15 @@
 {
+  "base_npu": {
+    "source": "ZipDepth/checkpoints/zipdepth_base_npu.pth",
+    "source_sha256": "627c04fda584133ead4310074884a4a037061b4c01ba86e73e492ea30fab570d",
+    "package_sha256": "dbae0137c81fdbcc812f8621839cada1d0ba8c8b9e30ef61394556e969d49edc"
+  },
+  "superdepth_npu": {
+    "parents": ["superdepth", "base_npu"],
+    "initialization": "SuperDepth 96/160 with the official Base NPU convex_up head",
+    "distillation": "Teacher: frozen SuperDepth. Train head_half and convex_up only, eval-mode BN. 1000 Adam steps, batch 4, LR 5e-5 and 1e-3 respectively. BTS train indices: numpy.default_rng(20261207).permutation(19392)[:4000]. Loss: L1 residual scaled by per-frame teacher std plus 0.5 times summed H/W L1 residual gradients.",
+    "package_sha256": "61f6a95137aa12f4b0134a4e6af7a1dcebc6b84b7e90fb615e515aab0eb1a220"
+  },
   "superdepth": {
     "source": "SuperDepth/run_fisher_l96_160_rosam/stage2_final.pt",
     "source_sha256": "569ea8c6e02bfea8e754e16dee331ba25bca2864d59b9db160633c6a8ec41b6e",

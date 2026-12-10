@@ -17,13 +17,15 @@ import torch
 from zipdepth_arch import MODEL_CONFIGS, ZipDepth
 
 HERE = Path(__file__).resolve().parent
-NAMES = ('base', 'r0', 'fd', 'r2', 'superdepth')
+NAMES = ('base', 'r0', 'fd', 'r2', 'superdepth', 'base_npu', 'superdepth_npu')
 
 
 def build(name):
     MODEL_CONFIGS['dq'] = dict(MODEL_CONFIGS['base'], dims=[48, 96, 160, 256])
     MODEL_CONFIGS['superdepth'] = dict(MODEL_CONFIGS['base'], dims=[48, 96, 96, 160])
-    model = ZipDepth(name if name in ('base', 'superdepth') else 'dq').eval()
+    variant = name.split('_')[0]
+    model = ZipDepth(variant if variant in ('base', 'superdepth') else 'dq',
+                     upsample_unfold=not name.endswith('_npu')).eval()
     model.encoder.fuse()
     return model
 

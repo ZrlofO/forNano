@@ -13,7 +13,7 @@ import torch
 from run import load_model
 
 W, H = 384, 288
-VIDEO_MODELS = ('superdepth', 'base')
+VIDEO_MODELS = ('superdepth', 'base', 'superdepth_npu', 'base_npu')
 
 
 def frame_rate(source, input_options=()):
