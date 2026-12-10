@@ -9,7 +9,7 @@ import streamlit as st
 import torch
 
 from run import HERE
-from video import convert
+from video import VIDEO_MODELS, convert
 
 
 def main():
@@ -19,11 +19,13 @@ def main():
             or not torch.cuda.is_available()):
         st.error('Jetson Nano 보드와 CUDA 지원 PyTorch가 필요합니다. 다른 장치에서는 추론하지 않습니다.')
         return
+    labels = {'superdepth': 'SuperDepth (96/160)', 'base': 'ZipDepth Base (원본)'}
+    model_name = st.selectbox('모델', VIDEO_MODELS, format_func=labels.__getitem__)
     upload = st.file_uploader('영상 업로드 (MP4, MOV, MKV)', type=['mp4', 'mov', 'mkv'])
     if upload is None or not st.button('Depth 예측'):
         return
 
-    with (HERE/'models/superdepth.npz').open('rb') as lock:
+    with (HERE/'manifest.json').open('rb') as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -37,7 +39,7 @@ def main():
                 shutil.copyfileobj(upload, f)
             try:
                 with st.spinner('Nano에서 depth 예측 중…'):
-                    stats = convert(str(source), output, 'cuda', compare=True)
+                    stats = convert(str(source), output, 'cuda', compare=True, model_name=model_name)
             except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
                 st.error('처리 실패: {}'.format(error))
                 return
@@ -45,7 +47,8 @@ def main():
             a.metric('순수 추론 FPS', '{:.2f}'.format(stats['fps']))
             b.metric('평균 latency', '{:.2f} ms'.format(stats['mean_ms']))
             c.metric('P95 latency', '{:.2f} ms'.format(stats['p95_ms']))
-            st.caption('{}프레임 · 배치 1 · GPU forward만 측정 (warm-up 5회 제외)'.format(stats['frames']))
+            st.caption('{} · {}프레임 · 배치 1 · GPU forward만 측정 (warm-up 5회 제외)'.format(
+                labels[model_name], stats['frames']))
             st.write('왼쪽: 원본 RGB · 오른쪽: 상대 역깊이 (밝을수록 가까움). 재생 바로 함께 탐색하세요.')
             st.video(str(output))
 

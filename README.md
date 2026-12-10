@@ -15,7 +15,8 @@ python3 -m streamlit run app.py --server.address 0.0.0.0 --server.port 8501 --se
 ```
 
 같은 신뢰할 수 있는 LAN의 브라우저에서 `http://<Nano-IP>:8501`을 연다. 별도 인증이
-없으므로 인터넷에 공개하지 않는다. MP4/MOV/MKV를 업로드하고 **Depth 예측**을 누른다.
+없으므로 인터넷에 공개하지 않는다. **SuperDepth (96/160)**(기본값) 또는 **ZipDepth Base (원본)**을
+선택한 뒤 MP4/MOV/MKV를 업로드하고 **Depth 예측**을 누른다. 두 가중치 모두 번들에 포함된다.
 파일 디코딩, 모델 실행, 결과 인코딩은 Nano에서만 수행한다. 브라우저는 업로드와
 완성된 영상 재생만 담당한다. 원본과 depth를 프레임마다 좌우로 붙인 H.264 영상이라
 하나의 재생 바로 같은 프레임을 탐색한다. 양쪽 모두 모델 입력 크기인 384×288로
@@ -37,6 +38,7 @@ CPU나 외부 서버로 대체하지 않는다.
 ```sh
 python3 video.py 'https://example.org/input.mp4' -o depth.mp4
 python3 video.py /path/to/local.mp4 -o local-depth.mp4
+python3 video.py /path/to/local.mp4 --model base -o base-depth.mp4
 ```
 
 첫 인자는 FFmpeg가 열 수 있는 **영상 직접 링크** 또는 파일 경로다. YouTube 같은
