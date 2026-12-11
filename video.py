@@ -10,11 +10,10 @@ import cv2
 import numpy as np
 import torch
 
-from run import load_model
+from run import DEFAULT, NAMES, RUNTIMES, load_model
 
 W, H = 384, 288
-VIDEO_MODELS = ('superdepth', 'base', 'superdepth_npu', 'base_npu',
-                'superdepth_120_216', 'superdepth_120_216_npu')
+VIDEO_MODELS = NAMES
 
 
 def frame_rate(source, input_options=()):
@@ -32,7 +31,7 @@ def frame_rate(source, input_options=()):
 
 
 @torch.no_grad()
-def convert(source, output, device, compare=False, model_name='superdepth'):
+def convert(source, output, device, compare=False, model_name=DEFAULT, runtime='table6'):
     input_options = []
     if compare:
         if device != 'cuda':
@@ -41,7 +40,7 @@ def convert(source, output, device, compare=False, model_name='superdepth'):
         demuxer = {'.mp4': 'mov', '.mov': 'mov', '.mkv': 'matroska'}[Path(source).suffix.lower()]
         input_options = ['-protocol_whitelist', 'file', '-f', demuxer]
     fps = frame_rate(source, input_options)
-    model = load_model(model_name, device)
+    model = load_model(model_name, device, runtime=runtime)
     ffmpeg = ['ffmpeg', '-nostdin', '-loglevel', 'error', '-xerror']
     decode = ffmpeg + input_options + ['-i', source, '-map', '0:v:0', '-vf', 'scale=384:288',
                        '-vsync', '0', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1']
@@ -114,12 +113,13 @@ def convert(source, output, device, compare=False, model_name='superdepth'):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', help='direct video URL or local video file')
-    parser.add_argument('--model', choices=VIDEO_MODELS, default='superdepth')
+    parser.add_argument('--model', choices=VIDEO_MODELS, default=DEFAULT)
     parser.add_argument('-o', '--output', type=Path, default=Path('superdepth.mp4'))
     parser.add_argument('--device', choices=('cuda', 'cpu'), default='cuda')
+    parser.add_argument('--runtime', choices=RUNTIMES, default='table6')
     args = parser.parse_args()
     if args.device == 'cuda' and not torch.cuda.is_available():
         parser.error('CUDA unavailable: install the NVIDIA PyTorch wheel matching JetPack')
     if args.output.suffix.lower() != '.mp4' or args.output.exists():
         parser.error('choose a new .mp4 output path')
-    convert(args.source, args.output, args.device, model_name=args.model)
+    convert(args.source, args.output, args.device, model_name=args.model, runtime=args.runtime)

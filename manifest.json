@@ -1,48 +1,42 @@
 {
-  "superdepth_120_216": {
-    "source": "SuperDepth/run_fisher_l120_216_rosam/stage2_final.pt",
-    "source_sha256": "4b697a3b5925ec3b732e94139a6fe1375474380b231c2fd861a3fbc1c0b5d0a8",
-    "package_sha256": "1847af70b125f8d268bf5ce7d4a82507fcf0c68fe79b33089d6d3b8daf2cb30f"
-  },
-  "superdepth_120_216_npu": {
-    "parents": ["superdepth_120_216", "base_npu"],
-    "distillation": "Same head-only distillation recipe and training frames as superdepth_npu, with frozen superdepth_120_216 as teacher.",
-    "package_sha256": "fb21da850dd1c3f1478e7e660df87799e85d314a39d9e0aa98162749e6ce3f61"
-  },
-  "base_npu": {
-    "source": "ZipDepth/checkpoints/zipdepth_base_npu.pth",
-    "source_sha256": "627c04fda584133ead4310074884a4a037061b4c01ba86e73e492ea30fab570d",
-    "package_sha256": "dbae0137c81fdbcc812f8621839cada1d0ba8c8b9e30ef61394556e969d49edc"
-  },
-  "superdepth_npu": {
-    "parents": ["superdepth", "base_npu"],
-    "initialization": "SuperDepth 96/160 with the official Base NPU convex_up head",
-    "distillation": "Teacher: frozen SuperDepth. Train head_half and convex_up only, eval-mode BN. 1000 Adam steps, batch 4, LR 5e-5 and 1e-3 respectively. BTS train indices: numpy.default_rng(20261207).permutation(19392)[:4000]. Loss: L1 residual scaled by per-frame teacher std plus 0.5 times summed H/W L1 residual gradients.",
-    "package_sha256": "61f6a95137aa12f4b0134a4e6af7a1dcebc6b84b7e90fb615e515aab0eb1a220"
-  },
-  "superdepth": {
-    "source": "SuperDepth/run_fisher_l96_160_rosam/stage2_final.pt",
-    "source_sha256": "569ea8c6e02bfea8e754e16dee331ba25bca2864d59b9db160633c6a8ec41b6e",
-    "package_sha256": "ef422bb7d86c01a5488d2498cf9a93d598d88565fc1f50736b085119794f4cc9"
-  },
   "base": {
-    "source": "ZipDepth/checkpoints/zipdepth_base.pth",
+    "s3": 192,
+    "s4": 384,
+    "params": 6143710,
+    "source": "vendor/ZipDepth/checkpoints/zipdepth_base.pth",
     "source_sha256": "a55910bb0b99c8c5e641cb9206e810b269690ad94e8a2ef08c827c4679391a65",
-    "package_sha256": "d62c9143857002489c80b091399346fdbbb059f758a87e05cc16c3e5f48ba8f6"
+    "package_sha256": "186048c5b236d9244206e42d910af3496ff3dfc8156fe2590c21120839067784"
   },
-  "r0": {
-    "source": "student/zip/midscale/relation/R0/10000.pt",
-    "source_sha256": "e172ae43e4da95c700567e03aa10293e88c6a7bb51d13539ed711964bafb048b",
-    "package_sha256": "dd7bf59aceeb6233a2be2041d49785b5e2da8f5737384980b1c7ba2860a65e55"
+  "spatialdist_4.5M": {
+    "s3": 168,
+    "s4": 316,
+    "params": 4516210,
+    "source": "run_decoder_distribution_kd/4.5M/SpatialDist_final.pt",
+    "source_sha256": "d098961712f6b0285d0d885e04c9c0218f9eaa28facb5c671b6f2d493052ae64",
+    "package_sha256": "b78fed22ddabfc7096b02a8efc1a5dc0f8072703b5cc642865f87e66f642f62f"
   },
-  "fd": {
-    "source": "student/zip/midscale/decoder_kd/FD/10000.pt",
-    "source_sha256": "a5f4d2989183e26222da2e1f47755ca44d82e89d8832b8726456132485e4e659",
-    "package_sha256": "7d68fee3a7500d22907f92280a076c5d8a8f79130e8a0d3cb6c64ebd08be005c"
+  "spatialdist_3.4M": {
+    "s3": 144,
+    "s4": 272,
+    "params": 3440930,
+    "source": "run_decoder_distribution_kd/3.4M/SpatialDist_final.pt",
+    "source_sha256": "08cb0e51478c32ad9dafb807e9cb53884d1b61fe475dc1c5228e18cb8b9af6df",
+    "package_sha256": "0ef5c1f7ffe51a2900d6b2629a845c721281259c827940dc938ab86acaebe7d8"
   },
-  "r2": {
-    "source": "student/zip/midscale/relation/R2/10000.pt",
-    "source_sha256": "2694bd4a8dde45bf3f030ccdcea2a1ebe1c3db133e8c2aa11f18aa2350095eaa",
-    "package_sha256": "83585314c2ba2e134ad59e8e2cdf48e8fdf42a66ac0800147c5c63e61fc3b842"
+  "spatialdist_2.5M": {
+    "s3": 120,
+    "s4": 224,
+    "params": 2482784,
+    "source": "run_decoder_distribution_kd/2.5M/SpatialDist_final.pt",
+    "source_sha256": "8652a2812927304e0e00dbcae3177650f08b723bc8bc64a07cb1803311ac0207",
+    "package_sha256": "e40e56b70653d07ba8e5a887f89d263f80d0cdc152fb782c3861bc4fdbb79cb2"
+  },
+  "spatialdist_1.5M": {
+    "s3": 96,
+    "s4": 148,
+    "params": 1489912,
+    "source": "run_decoder_distribution_kd/1.5M/SpatialDist_final.pt",
+    "source_sha256": "795e6cdd1b7f50088bc7157fb23ab5c58f97d7cd062817e3a89a4859ecc8ea3b",
+    "package_sha256": "ac40865d510805c549d1aa585ebf7f91cab4f3974cd4310f232d1b4220a02da9"
   }
 }

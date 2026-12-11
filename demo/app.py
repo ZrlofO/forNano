@@ -2,31 +2,27 @@
 import fcntl
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 import streamlit as st
 import torch
 
-from run import HERE
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from run import DEFAULT, HERE, MODELS, board_name, is_nano
 from video import VIDEO_MODELS, convert
 
 
 def main():
     st.title('SuperDepth · Jetson Nano')
-    board = Path('/proc/device-tree/model')
-    if (not board.is_file() or b'jetson nano' not in board.read_bytes().lower()
-            or not torch.cuda.is_available()):
-        st.error('Jetson Nano 보드와 CUDA 지원 PyTorch가 필요합니다. 다른 장치에서는 추론하지 않습니다.')
+    if not is_nano(board_name()) or not torch.cuda.is_available():
+        st.error('Jetson Nano 또는 Orin Nano와 CUDA 지원 PyTorch가 필요합니다. 다른 장치에서는 추론하지 않습니다.')
         return
-    labels = {'superdepth': 'SuperDepth (96/160)', 'base': 'ZipDepth Base (원본)',
-              'superdepth_npu': 'SuperDepth (96/160, NPU형)',
-              'base_npu': 'ZipDepth Base (공식 NPU형)',
-              'superdepth_120_216': 'SuperDepth (120/216, GPU형)',
-              'superdepth_120_216_npu': 'SuperDepth (120/216, NPU형)'}
-    model_name = st.selectbox('모델', VIDEO_MODELS, format_func=labels.__getitem__)
-    if model_name.endswith('_npu'):
-        st.caption('NPU 호환 업샘플러입니다. Jetson Nano에서는 CUDA GPU로 실행합니다.')
+    labels = {n: '{} ({:.3f}M)'.format('ZipDepth Base' if n == 'base' else 'SpatialDist + KD',
+                                       MODELS[n]['params']/1e6) for n in VIDEO_MODELS}
+    model_name = st.selectbox('모델', VIDEO_MODELS, index=VIDEO_MODELS.index(DEFAULT), format_func=labels.__getitem__)
+    runtime = st.selectbox('FP32 실행 경로', ('nano', 'table6'))
     upload = st.file_uploader('영상 업로드 (MP4, MOV, MKV)', type=['mp4', 'mov', 'mkv'])
     if upload is None or not st.button('Depth 예측'):
         return
@@ -45,16 +41,16 @@ def main():
                 shutil.copyfileobj(upload, f)
             try:
                 with st.spinner('Nano에서 depth 예측 중…'):
-                    stats = convert(str(source), output, 'cuda', compare=True, model_name=model_name)
+                    stats = convert(str(source), output, 'cuda', compare=True, model_name=model_name, runtime=runtime)
             except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
                 st.error('처리 실패: {}'.format(error))
                 return
             a, b, c = st.columns(3)
-            a.metric('순수 추론 FPS', '{:.2f}'.format(stats['fps']))
+            a.metric('영상 평균 추론 FPS', '{:.2f}'.format(stats['fps']))
             b.metric('평균 latency', '{:.2f} ms'.format(stats['mean_ms']))
             c.metric('P95 latency', '{:.2f} ms'.format(stats['p95_ms']))
-            st.caption('{} · {}프레임 · 배치 1 · GPU forward만 측정 (warm-up 5회 제외)'.format(
-                labels[model_name], stats['frames']))
+            st.caption('{} · {} · {}프레임 · 배치 1 · GPU forward만 측정 (warm-up 5회 제외)'.format(
+                labels[model_name], runtime, stats['frames']))
             st.write('왼쪽: 원본 RGB · 오른쪽: 상대 역깊이 (보라색은 멀고 노란색은 가까움). 재생 바로 함께 탐색하세요.')
             st.video(str(output))
 

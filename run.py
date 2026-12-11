@@ -1,90 +1,238 @@
-"""
-tar -xzf superdepth-nano-streamlit.tar.gz
-cd superdepth-nano
-sudo apt install ffmpeg
-python3 -m pip install --user -r requirements-nano-ui.txt
-python3 -m streamlit run app.py --server.address 0.0.0.0 --server.port 8501 \
-"""
-
+"""Batch-one fused FP32 image inference and median-latency benchmark."""
 import argparse
+import csv
+import hashlib
 import json
+import platform
+import shlex
+import sys
 import time
 from pathlib import Path
 
 import cv2
 import numpy as np
 import torch
+from torch import nn
+from torch.nn.utils.fusion import fuse_conv_bn_eval
 from zipdepth_arch import MODEL_CONFIGS, ZipDepth
 
 HERE = Path(__file__).resolve().parent
-NAMES = ('base', 'r0', 'fd', 'r2', 'superdepth', 'base_npu', 'superdepth_npu',
-         'superdepth_120_216', 'superdepth_120_216_npu')
+MODELS = json.loads((HERE / 'manifest.json').read_text())
+NAMES = tuple(MODELS)
+DEFAULT = 'spatialdist_3.4M'
+SIZE = 384
+RUNTIMES = ('table6', 'nano')
+
+
+def sha256(path):
+    with path.open('rb') as f:
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: f.read(1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def board_name():
+    for path in ('/proc/device-tree/model', '/sys/firmware/devicetree/base/model'):
+        if Path(path).is_file():
+            return Path(path).read_bytes().rstrip(b'\0\n').decode()
+    return ''
+
+
+def is_nano(board):
+    return 'jetson' in board.lower() and 'nano' in board.lower()
 
 
 def build(name):
-    MODEL_CONFIGS['dq'] = dict(MODEL_CONFIGS['base'], dims=[48, 96, 160, 256])
-    MODEL_CONFIGS['superdepth'] = dict(MODEL_CONFIGS['base'], dims=[48, 96, 96, 160])
-    MODEL_CONFIGS['superdepth_120_216'] = dict(MODEL_CONFIGS['base'], dims=[48, 96, 120, 216])
-    variant = name[:-4] if name.endswith('_npu') else name
-    model = ZipDepth('dq' if variant in ('r0', 'fd', 'r2') else variant,
-                     upsample_unfold=not name.endswith('_npu')).eval()
+    spec = MODELS[name]
+    MODEL_CONFIGS[name] = dict(MODEL_CONFIGS['base'], dims=[48, 96, spec['s3'], spec['s4']])
+    model = ZipDepth(name).eval()
     model.encoder.fuse()
+    if sum(t.numel() for t in model.parameters()) != spec['params']:
+        raise ValueError('architecture size mismatch: ' + name)
     return model
 
 
-def load_model(name, device):
+def weights_path(name):
+    return HERE / 'models' / (name + '.npz')
+
+
+def load_model(name, device, weights=None, runtime='table6'):
+    if runtime not in RUNTIMES:
+        raise ValueError('unknown runtime: {}'.format(runtime))
+    path = weights_path(name) if weights is None else weights
+    if weights is None and sha256(path) != MODELS[name]['package_sha256']:
+        raise ValueError('packaged weight SHA256 mismatch: {}'.format(path))
     model = build(name)
-    with np.load(str(HERE/'models'/(name+'.npz')), allow_pickle=False) as data:
-        model.load_state_dict({k:torch.from_numpy(data[k]) for k in data.files}, strict=True)
+    with np.load(str(path), allow_pickle=False) as data:
+        model.load_state_dict({k: torch.from_numpy(data[k]) for k in data.files}, strict=True)
+    # Match the ZipDepth benchmark's remaining consecutive Conv2d/BatchNorm2d pairs.
+    for seq in list(model.modules()):
+        if isinstance(seq, nn.Sequential):
+            entries = list(seq.named_children())
+            for (ck, conv), (bk, bn) in zip(entries, entries[1:]):
+                if isinstance(conv, nn.Conv2d) and isinstance(bn, nn.BatchNorm2d):
+                    setattr(seq, ck, fuse_conv_bn_eval(conv, bn))
+                    delattr(seq, bk)
+    if runtime == 'nano':
+        from nano_runtime import optimize_for_nano
+        optimize_for_nano(model)
     return model.to(device).eval()
 
 
-@torch.no_grad()
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--model', choices=NAMES, default='fd')
-    parser.add_argument('--image', default=str(HERE/'example.jpg'))
-    parser.add_argument('--device', choices=['cpu','cuda'], default='cuda')
-    parser.add_argument('--runs', type=int, default=30)
-    parser.add_argument('--out', type=Path, default=Path('outputs'))
-    args = parser.parse_args()
-    if args.runs < 1:
-        parser.error('--runs must be positive')
-    if args.device == 'cuda' and not torch.cuda.is_available():
-        parser.error('CUDA unavailable: install the NVIDIA PyTorch wheel matching JetPack')
-    model = load_model(args.model, args.device)
-    img = cv2.imread(args.image)
-    if img is None:
-        parser.error('cannot read image: '+args.image)
-    rgb = cv2.cvtColor(cv2.resize(img,(384,288)),cv2.COLOR_BGR2RGB)
-    x = torch.from_numpy(rgb.transpose(2,0,1).copy()).unsqueeze(0).to(args.device).float()/255
-    for _ in range(5):
-        y = model(x)
-    gpu = args.device=='cuda'
-    if gpu:
-        torch.cuda.synchronize()
-        torch.cuda.reset_peak_memory_stats()
-    times = []
-    for _ in range(args.runs):
-        start = time.perf_counter()
-        y = model(x)
+@torch.inference_mode()
+def measure(model, x, warmup, runs):
+    gpu = x.is_cuda
+    for _ in range(warmup):
+        model(x)
         if gpu:
             torch.cuda.synchronize()
-        times.append(1000*(time.perf_counter()-start))
-    depth = y[0,0].cpu().numpy()
-    if depth.shape!=(288,384) or not np.isfinite(depth).all():
-        raise ValueError('invalid depth output')
-    args.out.mkdir(parents=True,exist_ok=True)
-    np.save(str(args.out/(args.model+'.npy')),depth)
-    vis = cv2.normalize(depth,None,0,255,cv2.NORM_MINMAX).astype(np.uint8)
-    if not cv2.imwrite(str(args.out/(args.model+'.png')),vis):
-        raise IOError('cannot save depth map')
-    stats = dict(model=args.model,device=args.device,runs=args.runs,p50_ms=float(np.median(times)),
-                 p95_ms=float(np.percentile(times,95)),
-                 torch_peak_allocated_MiB=torch.cuda.max_memory_allocated()/2**20 if gpu else None)
-    (args.out/(args.model+'.json')).write_text(json.dumps(stats,indent=2))
-    print(stats)
+    if gpu:
+        start = torch.cuda.Event(enable_timing=True)
+        end = torch.cuda.Event(enable_timing=True)
+        torch.cuda.synchronize()
+    times = []
+    for _ in range(runs):
+        if gpu:
+            start.record()
+            y = model(x)
+            end.record()
+            end.synchronize()
+            times.append(start.elapsed_time(end))
+        else:
+            t = time.perf_counter()
+            y = model(x)
+            times.append((time.perf_counter() - t) * 1000)
+    depth = y[0, 0].cpu().numpy()
+    if depth.shape != (SIZE, SIZE) or not np.isfinite(depth).all():
+        raise ValueError('invalid depth prediction')
+    if not np.isfinite(times).all() or min(times) <= 0:
+        raise RuntimeError('invalid forward timing')
+    return depth, times
 
 
-if __name__=='__main__':
+@torch.inference_mode()
+def stage_timings(model, x, runs):
+    e, d = model.encoder, model.decoder
+    spans = [('stem_S1_S2', e.stem_half, e.stage2), ('S3_S4', e.down3, e.stage4),
+             ('SPPF_cross_scale', e.spp, e.cross_scale), ('decoder_fusions', d.proj4, d.fuse_half),
+             ('depth_head', d.head_half, d.convex_up)]
+    handles, marks, samples = [], {}, {name: [] for name, _, _ in spans}
+
+    def hook(key):
+        if x.is_cuda:
+            event = torch.cuda.Event(enable_timing=True)
+            marks[key] = event
+            def stamp(*args):
+                event.record()
+        else:
+            def stamp(*args):
+                marks[key] = time.perf_counter()
+        return stamp
+
+    try:
+        for name, first, last in spans:
+            handles.append(first.register_forward_pre_hook(hook((name, 0))))
+            handles.append(last.register_forward_hook(hook((name, 1))))
+        for _ in range(runs):
+            model(x)
+            if x.is_cuda:
+                torch.cuda.synchronize()
+            for name in samples:
+                a, b = marks[name, 0], marks[name, 1]
+                samples[name].append(a.elapsed_time(b) if x.is_cuda else (b-a)*1000)
+    finally:
+        for handle in handles:
+            handle.remove()
+    if any(not np.isfinite(v).all() or min(v) <= 0 for v in samples.values()):
+        raise RuntimeError('invalid stage timing')
+    return {name:float(np.median(v)) for name,v in samples.items()}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--model', choices=NAMES + ('all',), default=DEFAULT)
+    parser.add_argument('--image', type=Path, default=HERE / 'example.jpg')
+    parser.add_argument('--device', choices=('cpu', 'cuda'), default='cuda')
+    parser.add_argument('--require-jetson', action='store_true', help='require a Jetson Nano/Orin Nano device tree')
+    parser.add_argument('--runtime', choices=RUNTIMES, default='table6', help='reference or Nano FP32 graph')
+    parser.add_argument('--cudnn-search', action='store_true', help='search fixed-shape CUDA kernels during warm-up (uses extra workspace)')
+    parser.add_argument('--breakdown', action='store_true', help='time five network stages separately after the main measurement')
+    parser.add_argument('--warmup', type=int, default=20)
+    parser.add_argument('--runs', type=int, default=200)
+    parser.add_argument('--weights', type=Path, help='optional cut NPZ for the selected architecture')
+    parser.add_argument('--out', type=Path, default=Path('outputs'))
+    args = parser.parse_args()
+    board = board_name()
+    if args.require_jetson and not is_nano(board):
+        parser.error('Jetson Nano/Orin Nano not identified in device tree: {!r}'.format(board))
+    if args.device == 'cuda' and not torch.cuda.is_available():
+        parser.error('CUDA unavailable; install the NVIDIA PyTorch build for your JetPack or explicitly use --device cpu')
+    if args.warmup < 0 or args.runs < 1 or (args.weights and args.model == 'all'):
+        parser.error('require warmup >= 0, runs >= 1 and one architecture per --weights override')
+    if args.cudnn_search and (args.device != 'cuda' or not args.warmup or not torch.backends.cudnn.is_available()
+                              or not torch.backends.cudnn.enabled):
+        parser.error('--cudnn-search requires enabled cuDNN, CUDA and at least one warm-up')
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
+    torch.backends.cudnn.benchmark = args.cudnn_search
+    img = cv2.imread(str(args.image))
+    if img is None:
+        parser.error('cannot read image: {}'.format(args.image))
+    rgb = cv2.cvtColor(cv2.resize(img, (SIZE, SIZE), interpolation=cv2.INTER_LINEAR), cv2.COLOR_BGR2RGB)
+    x = torch.from_numpy(rgb.transpose(2, 0, 1).copy()).unsqueeze(0).to(args.device).float()/255
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    if any(out.iterdir()):
+        parser.error('choose an empty --out directory to preserve previous evidence: {}'.format(out))
+    log_path = out / ('jetson_run_log.txt' if is_nano(board) else 'host_run_log.txt')
+    device = torch.cuda.get_device_name(x.device) if x.is_cuda else platform.machine()
+    rows = []
+    with log_path.open('x') as log:
+        def emit(line):
+            print(line, flush=True)
+            print(line, file=log, flush=True)
+        emit('$ ' + ' '.join(shlex.quote(v) for v in [sys.executable] + sys.argv))
+        emit('cwd={}  board={}  device={} ({})'.format(Path.cwd(), board or 'non-Jetson/unidentified', x.device, device))
+        emit('torch={}  cuda={}  cudnn={}  python={}'.format(torch.__version__, torch.version.cuda,
+                                                             torch.backends.cudnn.version(), platform.python_version()))
+        emit('Image={}  input=1x3x384x384  PyTorch fused FP32 / NCHW / TF32 off  runtime={}  cuDNN search={}'.format(
+            args.image.resolve(), args.runtime, args.cudnn_search))
+        emit('Warm-up={}  measured={}  forward only; no outlier filtering; FPS=1000/p50_ms'.format(args.warmup,args.runs))
+        for name in (NAMES if args.model == 'all' else (args.model,)):
+            path = (args.weights or weights_path(name)).resolve()
+            emit('Model={}  weights={}  sha256={}'.format(name, path, sha256(path)))
+            model = load_model(name, args.device, args.weights, args.runtime)
+            depth, times = measure(model, x, args.warmup, args.runs)
+            detail = {}
+            if args.breakdown:
+                n = 20
+                stages = stage_timings(model, x, n)
+                detail = dict(stage_runs=n, stage_median_ms=stages)
+                emit('Diagnostic stage medians (ms, separate {} forwards): {}'.format(n, json.dumps(stages)))
+            del model
+            np.save(str(out / (name+'.npy')), depth)
+            gray = cv2.normalize(depth, None, 0, 255, cv2.NORM_MINMAX, dtype=cv2.CV_8U)
+            png = out / (name+'.png')
+            if not cv2.imwrite(str(png), cv2.applyColorMap(gray, cv2.COLORMAP_VIRIDIS)):
+                raise IOError('cannot save depth map: {}'.format(png))
+            median = float(np.median(times))
+            row = dict(model=name, weights=path.name, device=device, backend=args.device, board=board,
+                       runtime=args.runtime, cudnn_search=args.cudnn_search, s3=MODELS[name]['s3'], s4=MODELS[name]['s4'],
+                       params=MODELS[name]['params'], width=SIZE, height=SIZE, batch=1, precision='fused FP32',
+                       warmup=args.warmup, runs=args.runs, median_ms=median, fps=1000/median,
+                       mean_ms=float(np.mean(times)), p95_ms=float(np.percentile(times, 95)))
+            rows.append(row)
+            (out / (name+'.json')).write_text(json.dumps(dict(row, samples_ms=times, **detail), indent=2, allow_nan=False))
+            emit('Prediction=relative inverse depth [384,384] min={:.6f} max={:.6f}'.format(depth.min(), depth.max()))
+            emit('median={:.4f} ms  FPS={:.2f}  p95={:.4f} ms  PNG={}  raw={}'.format(
+                median, row['fps'], row['p95_ms'], png, out / (name+'.npy')))
+        with (out / 'benchmark.csv').open('w', newline='') as f:
+            writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+            writer.writeheader()
+            writer.writerows(rows)
+        emit('Results={}  Log={}'.format(out / 'benchmark.csv', log_path))
+
+
+if __name__ == '__main__':
     main()
