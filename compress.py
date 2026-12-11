@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from run import HERE, NAMES, build, weights_path
+from run import HERE, MODELS, NAMES, build, require_release, sha256, weights_path
 
 
 def cut_state(parent, masks, name):
@@ -49,6 +49,10 @@ def main():
     parser.add_argument('--model', choices=[n for n in NAMES if n!='base'], required=True)
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
+    require_release(args.model)
+    require_release('base')
+    if sha256(weights_path('base')) != MODELS['base']['package_sha256']:
+        raise ValueError('Official Base package SHA256 mismatch')
     if args.out.suffix != '.npz' or args.out.exists() or args.out.resolve().parent == (HERE/'models').resolve():
         parser.error('use a new .npz outside models/; packaged KD weights must not be overwritten')
     parent = build('base')

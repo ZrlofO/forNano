@@ -1,11 +1,18 @@
 import unittest
+from unittest.mock import patch
 
 import torch
 
-from run import load_model, stage_timings
+from run import MODELS, load_model, stage_timings
 
 
 class NanoRuntimeTests(unittest.TestCase):
+    def test_retired_student_is_rejected_before_weights_are_opened(self):
+        name = 'spatialdist_1.5M'
+        with patch.dict(MODELS, {name: {'source_sha256': 'non-release student'}}):
+            with self.assertRaisesRegex(ValueError, 'not from the official ZipDepth release'):
+                load_model(name, 'cpu')
+
     @torch.no_grad()
     def test_fusion_preserves_depth_on_uneven_pyramid(self):
         name = 'spatialdist_1.5M'

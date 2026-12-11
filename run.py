@@ -22,6 +22,14 @@ NAMES = tuple(MODELS)
 DEFAULT = 'spatialdist_3.4M'
 SIZE = 384
 RUNTIMES = ('table6', 'nano')
+RELEASE_SHA = 'a55910bb0b99c8c5e641cb9206e810b269690ad94e8a2ef08c827c4679391a65'
+
+
+def require_release(name):
+    key = 'source_sha256' if name == 'base' else 'parent_sha256'
+    if MODELS[name].get(key) != RELEASE_SHA:
+        raise ValueError('Retired checkpoint or mask: {} is not from the official ZipDepth release. '
+                         'Install the release-derived bundle.'.format(name))
 
 
 def sha256(path):
@@ -58,6 +66,7 @@ def weights_path(name):
 
 
 def load_model(name, device, weights=None, runtime='table6'):
+    require_release(name)
     if runtime not in RUNTIMES:
         raise ValueError('unknown runtime: {}'.format(runtime))
     path = weights_path(name) if weights is None else weights

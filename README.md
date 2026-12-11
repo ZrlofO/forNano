@@ -52,8 +52,9 @@ NPZ는 pickle 없는 NumPy 배열로, 원래 FP32 가중치와 정수 버퍼를 
 | `spatialdist_2.5M` | `models/spatialdist_2.5M.npz` | 120/224 | 2,482,784 |
 | `spatialdist_1.5M` | `models/spatialdist_1.5M.npz` | 96/148 | 1,489,912 |
 
-`base`는 [공식 ZipDepth](https://github.com/fabiotosi92/ZipDepth) 배포본이며 우리 KD 학습 부모와는 다르다.
-나머지는 S1/S2와 디코더 폭을 유지한 SpatialDist + KD 5,000스텝 최종 가중치다.
+`base`는 [공식 ZipDepth](https://github.com/fabiotosi92/ZipDepth) 배포본이며 **네 압축 모델 모두의 출발점**이다.
+공식 Base에서 다시 선정한 마스크로 S3/S4를 자르고, 공식 NYUv2 train 방에서만 KD 5,000스텝을 수행한다.
+자체 Base 30k와 그 파생 모델은 폐기 대상으로, 공식 부모 해시가 없는 기존 학생 패키지는 실행하지 않는다.
 파라미터는 인코더 재파라미터화 후, 런타임의 추가 Conv–BN folding 전 기준이다.
 원본 파일 및 해시는 [manifest.json](manifest.json), 라이선스는 [LICENSE.ZipDepth](LICENSE.ZipDepth)를 참조한다.
 
@@ -81,16 +82,8 @@ forward를 재고 동기화한다(CPU는 `perf_counter`). 이상치 제거 없�
 모델 로드, 이미지 처리, CPU↔GPU 전송, 시각화와 저장은 제외한다. 보드의 전력 모드와 냉각 조건도 함께 기록하는 것을 권장한다.
 TensorRT FP16 등 논문의 `FPS (Opt.)` 열은 이 FP32 결과와 다르다.
 
-**참고용 실측 — RTX 4090, PyTorch 2.11.0+cu128, CUDA 12.8. Jetson 수치가 아니다.**
-아래 표와 실행 경로 A/B 측정은 예시 이미지 교체 전의 의자 사진을 사용했다. [측정 CSV](benchmarks/rtx4090.csv):
-
-| 모델 | 중앙값 ms | FPS |
-|---|---:|---:|
-| ZipDepth Base | 2.9225 | 342.17 |
-| SpatialDist 4.516M | 2.9225 | 342.17 |
-| SpatialDist 3.441M | 2.9460 | 339.44 |
-| SpatialDist 2.483M | 3.0341 | 329.59 |
-| SpatialDist 1.490M | 2.9430 | 339.79 |
+**RTX 4090 참고 실측은 Jetson 성능이 아니다.** 공식 부모 패키지를 배포할 때 거실 예시로 다시 측정한
+[중앙값과 FPS](benchmarks/rtx4090.csv)를 함께 제공한다. 기존 30k 계열의 측정값은 이 모델에 적용하지 않는다.
 
 ### 원본 Jetson Nano: 같은 가중치로 두 실행 경로 비교
 
@@ -122,10 +115,9 @@ decoder fusion, depth head의 중앙값(ms)을 로그 및 각 JSON의 `stage_med
 추가 workspace나 초기 지연이 클 수 있어 기본은 끈다. 실험하려면 같은 조건의 별도 빈 출력 폴더를 쓰고,
 메모리 부족 시 이 옵션 없이 실행한다. 보드 클럭이나 전력 모드는 프로그램이 변경하지 않는다.
 
-[같은 세션의 RTX 4090 A/B 실측](benchmarks/rtx4090-runtime-ab.csv)에서 3.441M은
-**2.937 → 2.532 ms (340.50 → 394.89 FPS)**였다. 이는 같은 가중치에서 그래프를 바꾼 효과이며
-Jetson 결과나 pruning 자체의 가속률이 아니다. [최적화 경로의 공식 NYUv2 결과](benchmarks/nyu654-nano.csv)는
-5개 모델 모두 기존 경로와 세 지표 차이가 분율 기준 0.000001 미만이었다.
+[RTX 4090 A/B 실측](benchmarks/rtx4090-runtime-ab.csv)은 같은 가중치에서 그래프를 바꾼 효과이며
+Jetson 결과나 pruning 자체의 가속률이 아니다. [최적화 경로의 공식 NYUv2 결과](benchmarks/nyu654-nano.csv)도
+배포 가중치마다 다시 검증한다.
 
 ## 4. 정확도 벤치마크 (선택, 워크스테이션)
 

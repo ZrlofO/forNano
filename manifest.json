@@ -5,38 +5,43 @@
     "params": 6143710,
     "source": "vendor/ZipDepth/checkpoints/zipdepth_base.pth",
     "source_sha256": "a55910bb0b99c8c5e641cb9206e810b269690ad94e8a2ef08c827c4679391a65",
+    "parent_sha256": "a55910bb0b99c8c5e641cb9206e810b269690ad94e8a2ef08c827c4679391a65",
     "package_sha256": "186048c5b236d9244206e42d910af3496ff3dfc8156fe2590c21120839067784"
   },
   "spatialdist_4.5M": {
     "s3": 168,
     "s4": 316,
     "params": 4516210,
-    "source": "run_decoder_distribution_kd/4.5M/SpatialDist_final.pt",
-    "source_sha256": "d098961712f6b0285d0d885e04c9c0218f9eaa28facb5c671b6f2d493052ae64",
-    "package_sha256": "b78fed22ddabfc7096b02a8efc1a5dc0f8072703b5cc642865f87e66f642f62f"
+    "source": "run_zipdepth_release/4.5M/SpatialDist_final.pt",
+    "source_sha256": "4b61318fbb66cd2b7d73013c09575c342faef776babfafabc000587b8578f6fb",
+    "parent_sha256": "a55910bb0b99c8c5e641cb9206e810b269690ad94e8a2ef08c827c4679391a65",
+    "package_sha256": "c3e6fc9e17b5cfb337ba5d54652ac717f764f6ab922e0d7ae0414f467a688304"
   },
   "spatialdist_3.4M": {
     "s3": 144,
     "s4": 272,
     "params": 3440930,
-    "source": "run_decoder_distribution_kd/3.4M/SpatialDist_final.pt",
-    "source_sha256": "08cb0e51478c32ad9dafb807e9cb53884d1b61fe475dc1c5228e18cb8b9af6df",
-    "package_sha256": "0ef5c1f7ffe51a2900d6b2629a845c721281259c827940dc938ab86acaebe7d8"
+    "source": "run_zipdepth_release/3.4M/SpatialDist_final.pt",
+    "source_sha256": "e2ae0e43b68ad992108e17df36352a8d2bd7c109e2b722a46a9c754838b8c6a3",
+    "parent_sha256": "a55910bb0b99c8c5e641cb9206e810b269690ad94e8a2ef08c827c4679391a65",
+    "package_sha256": "b53bea684c1af53fc05ba3b93790dc07d43c0edaa9f67bb804e88710f7a15bca"
   },
   "spatialdist_2.5M": {
     "s3": 120,
     "s4": 224,
     "params": 2482784,
-    "source": "run_decoder_distribution_kd/2.5M/SpatialDist_final.pt",
-    "source_sha256": "8652a2812927304e0e00dbcae3177650f08b723bc8bc64a07cb1803311ac0207",
-    "package_sha256": "e40e56b70653d07ba8e5a887f89d263f80d0cdc152fb782c3861bc4fdbb79cb2"
+    "source": "run_zipdepth_release/2.5M/SpatialDist_final.pt",
+    "source_sha256": "4be68bb9c17deeff37f222ecb52de800c874609e641abfeaee1d1ab8837097aa",
+    "parent_sha256": "a55910bb0b99c8c5e641cb9206e810b269690ad94e8a2ef08c827c4679391a65",
+    "package_sha256": "166d3a927db26b788dd8ce977cb0032c70ae4e4d3fb725c85227473d6d417108"
   },
   "spatialdist_1.5M": {
     "s3": 96,
     "s4": 148,
     "params": 1489912,
-    "source": "run_decoder_distribution_kd/1.5M/SpatialDist_final.pt",
-    "source_sha256": "795e6cdd1b7f50088bc7157fb23ab5c58f97d7cd062817e3a89a4859ecc8ea3b",
-    "package_sha256": "ac40865d510805c549d1aa585ebf7f91cab4f3974cd4310f232d1b4220a02da9"
+    "source": "run_zipdepth_release/1.5M/SpatialDist_final.pt",
+    "source_sha256": "53260c864f6da44a7272796f1225ba0fed299097465b160120d9e4d49c5ac47a",
+    "parent_sha256": "a55910bb0b99c8c5e641cb9206e810b269690ad94e8a2ef08c827c4679391a65",
+    "package_sha256": "3a8456562126c30d330dadc17174906d16fa16b1c05261f8dbc633663d773135"
   }
 }
