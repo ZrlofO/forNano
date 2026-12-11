@@ -23,6 +23,7 @@ DEFAULT = 'spatialdist_3.4M'
 SIZE = 384
 RUNTIMES = ('table6', 'nano')
 RELEASE_SHA = 'a55910bb0b99c8c5e641cb9206e810b269690ad94e8a2ef08c827c4679391a65'
+inference_mode = getattr(torch, 'inference_mode', torch.no_grad)
 
 
 def require_release(name):
@@ -89,7 +90,7 @@ def load_model(name, device, weights=None, runtime='table6'):
     return model.to(device).eval()
 
 
-@torch.inference_mode()
+@inference_mode()
 def measure(model, x, warmup, runs):
     gpu = x.is_cuda
     for _ in range(warmup):
@@ -120,7 +121,7 @@ def measure(model, x, warmup, runs):
     return depth, times
 
 
-@torch.inference_mode()
+@inference_mode()
 def stage_timings(model, x, runs):
     e, d = model.encoder, model.decoder
     spans = [('stem_S1_S2', e.stem_half, e.stage2), ('S3_S4', e.down3, e.stage4),
@@ -205,6 +206,7 @@ def main():
         emit('cwd={}  board={}  device={} ({})'.format(Path.cwd(), board or 'non-Jetson/unidentified', x.device, device))
         emit('torch={}  cuda={}  cudnn={}  python={}'.format(torch.__version__, torch.version.cuda,
                                                              torch.backends.cudnn.version(), platform.python_version()))
+        emit('Benchmark autograd guard={}'.format(inference_mode.__name__))
         emit('Image={}  input=1x3x384x384  PyTorch fused FP32 / NCHW / TF32 off  runtime={}  cuDNN search={}'.format(
             args.image.resolve(), args.runtime, args.cudnn_search))
         emit('Warm-up={}  measured={}  forward only; no outlier filtering; FPS=1000/p50_ms'.format(args.warmup,args.runs))

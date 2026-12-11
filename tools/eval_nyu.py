@@ -14,7 +14,7 @@ from scipy.io import loadmat
 from scipy.spatial.distance import pdist
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from run import NAMES, RUNTIMES, load_model
+from run import NAMES, RUNTIMES, inference_mode, load_model
 
 PIXELS = np.s_[27:283,25:361]
 GRID = np.s_[32:280,32:360]
@@ -51,7 +51,7 @@ def score(pred, truth):
             (foreground & guess).sum()/(foreground | guess).sum()]
 
 
-@torch.inference_mode()
+@inference_mode()
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--labeled',type=Path,required=True)

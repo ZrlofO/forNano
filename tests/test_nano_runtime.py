@@ -1,12 +1,28 @@
+import runpy
 import unittest
 from unittest.mock import patch
 
 import torch
 
-from run import MODELS, load_model, stage_timings
+from run import HERE, MODELS, SIZE, load_model, stage_timings
 
 
 class NanoRuntimeTests(unittest.TestCase):
+    def test_benchmark_without_torch_inference_mode(self):
+        if hasattr(torch, 'inference_mode'):
+            self.addCleanup(setattr, torch, 'inference_mode', torch.inference_mode)
+            del torch.inference_mode
+        benchmark = runpy.run_path(str(HERE/'run.py'))
+
+        def forward(x):
+            self.assertFalse(torch.is_grad_enabled())
+            return x + 1
+
+        with torch.enable_grad():
+            depth, _ = benchmark['measure'](forward, torch.zeros(1, 1, SIZE, SIZE), 1, 1)
+            self.assertTrue(torch.is_grad_enabled())
+        self.assertTrue((depth == 1).all())
+
     def test_retired_student_is_rejected_before_weights_are_opened(self):
         name = 'spatialdist_1.5M'
         with patch.dict(MODELS, {name: {'source_sha256': 'non-release student'}}):

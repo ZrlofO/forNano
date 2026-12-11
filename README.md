@@ -1,6 +1,6 @@
 # forNano: ZipDepth / SpatialDist 추론 및 FPS 측정
 
-거실 사진 [example.jpg](example.jpg) 한 장으로 상대 역깊이를 저장하고, ZipDepth 논문 Table 6의
+의자 사진 [example.jpg](example.jpg) 한 장으로 상대 역깊이를 저장하고, ZipDepth 논문 Table 6의
 **PyTorch fused FP32** 조건을 따라 forward FPS를 측정한다. 영상 업로드 데모는 [demo/](demo/README.md)에 별도로 있다.
 
 ## 1. Jetson에서 실행 및 증거 제출
@@ -31,6 +31,9 @@ python3 run.py --model all --image example.jpg --device cuda --require-jetson --
 
 * **원본 Jetson Nano:** JetPack 4.6.x, Python 3.6, 이에 맞는 NVIDIA aarch64 CUDA PyTorch
   (예: 1.10), NumPy, OpenCV 4가 필요하다. 이미지 추론에는 Streamlit/FFmpeg가 필요 없다.
+  `AttributeError: module 'torch' has no attribute 'inference_mode'`가 뜨면 PyTorch를 재설치하지 말고
+  갱신된 번들을 사용한다. FPS 측정은 지원되는 빌드에서 `torch.inference_mode()`, 없는 빌드에서
+  `torch.no_grad()`를 쓰며, 선택한 방식은 실행 로그의 `Benchmark autograd guard`에 표시된다.
 * **Jetson Orin Nano / Orin Nano Super:** 같은 코드·가중치를 사용하되 보드의 JetPack 5/6 및
   Python ABI에 맞는 [NVIDIA PyTorch 배포본](https://docs.nvidia.com/deeplearning/frameworks/install-pytorch-jetson-platform/index.html)을 사용한다.
   원본 Nano용 wheel을 복사하지 않는다. `SUB`라는 명칭만으로 보드나 JetPack을 단정할 수 없다.
@@ -82,8 +85,8 @@ forward를 재고 동기화한다(CPU는 `perf_counter`). 이상치 제거 없�
 모델 로드, 이미지 처리, CPU↔GPU 전송, 시각화와 저장은 제외한다. 보드의 전력 모드와 냉각 조건도 함께 기록하는 것을 권장한다.
 TensorRT FP16 등 논문의 `FPS (Opt.)` 열은 이 FP32 결과와 다르다.
 
-**RTX 4090 참고 실측은 Jetson 성능이 아니다.** 공식 부모 패키지를 배포할 때 거실 예시로 다시 측정한
-[중앙값과 FPS](benchmarks/rtx4090.csv)를 함께 제공한다. 기존 30k 계열의 측정값은 이 모델에 적용하지 않는다.
+**RTX 4090 참고 실측은 Jetson 성능이 아니다.** [중앙값과 FPS](benchmarks/rtx4090.csv)는 예시를 의자 사진으로
+교체하기 전에 거실 사진으로 측정한 값이다. 기존 30k 계열의 측정값은 이 모델에 적용하지 않는다.
 
 ### 원본 Jetson Nano: 같은 가중치로 두 실행 경로 비교
 
@@ -136,4 +139,5 @@ python3 tools/eval_nyu.py --labeled work/nyu/labeled.mat --split work/nyu/splits
 방별 동일 가중치로 local GT flip ↓, 프레임별 역깊이 정렬 AbsRel ↓, 최근접 20% qIoU ↑를 집계한다.
 CSV 지표는 분율이며, 미터 단위 무정렬 리더보드 점수가 아니다. [배포본 검증 결과](benchmarks/nyu654.csv).
 
-예시 거실 사진은 [사용자가 지정한 Magicbricks 인테리어 이미지](https://img.staticmb.com/mbimages/interiorDesignerCMS/decorPartner/377/projectImage/simple-living-room-interior-design-07.jpg.webp)를 원 해상도로 JPEG 변환한 것이다. 모델 코드 라이선스와 별개이므로 공개 배포 전 이미지 이용 권한을 확인한다.
+예시 의자 사진은 사용자가 제공한 이미지를 자르거나 리사이즈하지 않고 600×600 JPEG로 저장한 것이다.
+모델 코드 라이선스와 별개이므로 공개 배포 전 이미지 이용 권한을 확인한다.
