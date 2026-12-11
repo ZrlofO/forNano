@@ -3,11 +3,13 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import platform
 import shlex
 import sys
 import time
 from pathlib import Path
+from zipfile import ZipFile
 
 import cv2
 import numpy as np
@@ -50,6 +52,16 @@ def board_name():
 
 def is_nano(board):
     return 'jetson' in board.lower() and 'nano' in board.lower()
+
+
+def command_line():
+    argv = getattr(sys, 'orig_argv', None)
+    if argv is None:
+        # JetPack 4's Python 3.6 omits interpreter flags from sys.argv.
+        proc = Path('/proc/self/cmdline')
+        argv = ([os.fsdecode(arg) for arg in proc.read_bytes().split(b'\0')[:-1]]
+                if proc.is_file() else [sys.executable] + sys.argv)
+    return ' '.join(shlex.quote(arg) for arg in argv)
 
 
 def build(name):
@@ -195,15 +207,17 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     if any(out.iterdir()):
         parser.error('choose an empty --out directory to preserve previous evidence: {}'.format(out))
-    log_path = out / ('jetson_run_log.txt' if is_nano(board) else 'host_run_log.txt')
+    jetson = is_nano(board)
+    log_path = out / ('jetson_run_log.txt' if jetson else 'host_run_log.txt')
     device = torch.cuda.get_device_name(x.device) if x.is_cuda else platform.machine()
-    rows = []
+    rows, predictions = [], []
     with log_path.open('x') as log:
         def emit(line):
             print(line, flush=True)
             print(line, file=log, flush=True)
-        emit('$ ' + ' '.join(shlex.quote(v) for v in [sys.executable] + sys.argv))
-        emit('cwd={}  board={}  device={} ({})'.format(Path.cwd(), board or 'non-Jetson/unidentified', x.device, device))
+        emit('$ ' + command_line())
+        emit('cwd={}  board={}  inference_device={}  device={} ({})'.format(
+            Path.cwd(), board or 'non-Jetson/unidentified', 'GPU' if x.is_cuda else 'CPU', x.device, device))
         emit('torch={}  cuda={}  cudnn={}  python={}'.format(torch.__version__, torch.version.cuda,
                                                              torch.backends.cudnn.version(), platform.python_version()))
         emit('Benchmark autograd guard={}'.format(inference_mode.__name__))
@@ -211,8 +225,9 @@ def main():
             args.image.resolve(), args.runtime, args.cudnn_search))
         emit('Warm-up={}  measured={}  forward only; no outlier filtering; FPS=1000/p50_ms'.format(args.warmup,args.runs))
         for name in (NAMES if args.model == 'all' else (args.model,)):
-            path = (args.weights or weights_path(name)).resolve()
-            emit('Model={}  weights={}  sha256={}'.format(name, path, sha256(path)))
+            weights = args.weights or weights_path(name)
+            path = weights.resolve()
+            emit('Model={}  model_filename={}  weights={}  sha256={}'.format(name, weights.name, path, sha256(path)))
             model = load_model(name, args.device, args.weights, args.runtime)
             depth, times = measure(model, x, args.warmup, args.runs)
             detail = {}
@@ -227,6 +242,7 @@ def main():
             png = out / (name+'.png')
             if not cv2.imwrite(str(png), cv2.applyColorMap(gray, cv2.COLORMAP_VIRIDIS)):
                 raise IOError('cannot save depth map: {}'.format(png))
+            predictions.append(png)
             median = float(np.median(times))
             row = dict(model=name, weights=path.name, device=device, backend=args.device, board=board,
                        runtime=args.runtime, cudnn_search=args.cudnn_search, s3=MODELS[name]['s3'], s4=MODELS[name]['s4'],
@@ -243,6 +259,17 @@ def main():
             writer.writeheader()
             writer.writerows(rows)
         emit('Results={}  Log={}'.format(out / 'benchmark.csv', log_path))
+        if jetson:
+            emit('Submit together (log + predicted depth maps): ' +
+                 ', '.join(path.name for path in [log_path] + predictions))
+    if jetson:
+        archive = out / 'jetson_submission.zip'
+        pending = archive.with_suffix('.zip.tmp')
+        with ZipFile(str(pending), 'x') as bundle:
+            for path in [log_path] + predictions:
+                bundle.write(str(path), arcname=path.name)
+        pending.replace(archive)
+        print('Submission archive: {}'.format(archive), flush=True)
 
 
 if __name__ == '__main__':

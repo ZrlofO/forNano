@@ -1,13 +1,47 @@
+import io
 import runpy
+import shlex
+import sys
+import tempfile
 import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
 from unittest.mock import patch
+from zipfile import ZipFile
 
+import cv2
 import torch
 
-from run import HERE, MODELS, SIZE, load_model, stage_timings
+from run import HERE, MODELS, SIZE, load_model, main, stage_timings, weights_path
 
 
 class NanoRuntimeTests(unittest.TestCase):
+    def test_jetson_submission_contains_log_and_actual_depth_image(self):
+        name = 'spatialdist_3.4M'
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)/'board evidence'
+            weights = Path(tmp)/'custom cut.npz'
+            weights.symlink_to(weights_path(name))
+            args = ['run.py', '--require-jetson', '--device', 'cpu', '--model', name, '--weights', str(weights),
+                    '--out', str(out), '--warmup', '0', '--runs', '1']
+            cmd = ['python3', '-u'] + args
+            with patch('run.board_name', return_value='NVIDIA Jetson Nano Developer Kit'), \
+                    patch.object(sys, 'argv', args), patch.object(sys, 'orig_argv', cmd, create=True), \
+                    redirect_stdout(io.StringIO()):
+                main()
+            png = out/(name+'.png')
+            log = out/'jetson_run_log.txt'
+            lines = log.read_text().splitlines()
+            self.assertEqual(shlex.split(lines[0][2:]), cmd)
+            self.assertIn('inference_device=CPU', lines[1])
+            self.assertIn('model_filename=custom cut.npz  weights=', log.read_text())
+            self.assertIn(png.name, lines[-1])
+            self.assertEqual(cv2.imread(str(png)).shape, (SIZE, SIZE, 3))
+            with ZipFile(str(out/'jetson_submission.zip')) as bundle:
+                self.assertEqual(bundle.namelist(), [log.name, png.name])
+                for path in (log, png):
+                    self.assertEqual(bundle.read(path.name), path.read_bytes())
+
     def test_benchmark_without_torch_inference_mode(self):
         if hasattr(torch, 'inference_mode'):
             self.addCleanup(setattr, torch, 'inference_mode', torch.inference_mode)

@@ -23,9 +23,15 @@ python3 run.py --model spatialdist_3.4M --image example.jpg --device cuda --requ
 python3 run.py --model all --image example.jpg --device cuda --require-jetson --runtime nano --warmup 20 --runs 200 --out evidence-all
 ```
 
-**제출:** [run.py](run.py)가 출력하는 **`evidence-sd34/jetson_run_log.txt`와
-`evidence-sd34/spatialdist_3.4M.png`를 함께 제출**한다. 5개를 제출하면 로그와 각 PNG를 함께 제출한다.
-로그에는 실행 명령, 작업 폴더, 실제 보드·CPU/GPU·런타임, 모델 파일명과 SHA256, 예측 범위, FPS, 출력 경로가 들어간다.
+**제출할 파일은 두 개다.** [run.py](run.py)는 실제 Jetson에서 위 명령이 성공하면 다음 파일을 만들고,
+두 파일만 담은 `evidence-sd34/jetson_submission.zip`도 생성한다. ZIP 제출을 허용하지 않으면 두 파일을 그대로 올린다.
+
+| 파일 | 제출 이유 |
+|---|---|
+| `evidence-sd34/jetson_run_log.txt` | 첫 줄 `$ ...`은 인터프리터와 인자를 포함한 전체 실행 명령이다. `model_filename`은 실제로 선택한 가중치 파일명(`--weights` 지정 시 그 파일명), `inference_device`는 입력 텐서가 실제로 사용한 `GPU` 또는 `CPU`다. 보드, SHA256, FPS, 출력 경로도 함께 기록된다. |
+| `evidence-sd34/spatialdist_3.4M.png` | 모델이 예측한 상대 역깊이 지도다. 로그의 최솟값·최댓값과 경로만으로는 공간별 예측을 볼 수 없으므로 **로그만 제출하지 않는다**. |
+
+`--model all`이면 제출 ZIP에는 공통 로그 1개와 모델별 PNG 5개가 들어간다. 로그 마지막의 `Submit together`에서도 파일명을 확인할 수 있다. PC에서는 `host_run_log.txt`만 로그로 생성하고 제출 ZIP은 만들지 않는다.
 `*.npy`는 시각화 전의 384×384 FP32 상대 역깊이(클수록 가까움, 미터 아님), PNG는 이미지별 min/max 시각화다.
 `benchmark.csv`는 요약, 모델별 JSON은 **200개 원본 시간(ms)**을 포함한다. 이전 증거를 보존하기 위해 출력 폴더는 비어 있어야 한다.
 
