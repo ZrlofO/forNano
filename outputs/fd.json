@@ -1,8 +1,0 @@
-{
-  "model": "fd",
-  "device": "cuda",
-  "runs": 30,
-  "p50_ms": 54.33217649999733,
-  "p95_ms": 54.578953249966844,
-  "torch_peak_allocated_MiB": 46.17578125
-}

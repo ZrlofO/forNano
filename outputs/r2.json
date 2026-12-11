@@ -1,8 +1,0 @@
-{
-  "model": "r2",
-  "device": "cuda",
-  "runs": 30,
-  "p50_ms": 54.294424999966395,
-  "p95_ms": 54.71655975001681,
-  "torch_peak_allocated_MiB": 46.17578125
-}
